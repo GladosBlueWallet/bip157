@@ -1,14 +1,15 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { equalBytes, hexToBytes } from "../src/bytes.ts";
 import {
   displayHashToInternal,
   filterHash,
   filterHeader,
-} from "bip158";
-import { equalBytes, hexToBytes } from "../src/bytes.ts";
+} from "../src/headers/filter-header.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+// Optional sibling bip158 checkout — only needed to regenerate fixtures.
 const sourcePath = join(root, "../bip158/testdata/bip158/testnet-19.json");
 const outPath = join(root, "testdata/headers/from-testnet-19.json");
 

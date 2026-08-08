@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterHash } from "bip158";
+import { filterHash } from "../../src/headers/filter-header.ts";
 import { deriveFilterHeaders } from "../../src/headers/derive.ts";
 import { createFilterSync } from "../../src/sync/index.ts";
 import { CF_CHECKPT_INTERVAL } from "../../src/wire/index.ts";

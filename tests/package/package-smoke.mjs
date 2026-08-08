@@ -16,7 +16,6 @@ import { fileURLToPath } from "node:url";
 
 const fixtureDir = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(fixtureDir, "..", "..");
-const bip158Root = resolve(packageRoot, "..", "bip158");
 const intendedFiles = [
   "README.md",
   "dist/index.d.ts",
@@ -113,21 +112,6 @@ try {
       "--no-audit",
       "--no-fund",
       "--package-lock=false",
-      `file:${bip158Root}`,
-    ],
-    {
-      cwd: consumerDir,
-      env: { npm_config_ignore_scripts: "true" },
-    },
-  );
-  run(
-    "npm",
-    [
-      "install",
-      "--ignore-scripts",
-      "--no-audit",
-      "--no-fund",
-      "--package-lock=false",
       "--no-save",
       tarballPath,
     ],
@@ -146,7 +130,7 @@ try {
     await realpath(packageRoot),
   );
   assert.deepEqual((await listFiles(installedPackageRoot)).sort(), intendedFiles);
-  console.log("npm install: isolated tarball consumer installed with bip158 file dep");
+  console.log("npm install: isolated tarball consumer installed");
 
   const runtimeSmoke = join(consumerDir, "runtime-smoke.mjs");
   await copyFile(join(fixtureDir, "runtime-smoke.mjs"), runtimeSmoke);

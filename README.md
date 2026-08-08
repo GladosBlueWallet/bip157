@@ -2,23 +2,22 @@
 
 Isomorphic [BIP-157](https://github.com/bitcoin/bips/blob/master/bip-0157.mediawiki) client-side compact-filter protocol for TypeScript. Wire codec for the six P2P messages, filter-header derive/verify helpers, and a sans-I/O sync state machine. Runs in Node, Bun, browsers, and React Native (Metro resolves the `react-native` export).
 
-This package implements **client-side filter sync** — not GCS construction, not sockets. Compose with [`bip158`](../bip158) for filter bytes/hash/header math and with `bip324` (or your own transport) for encrypted P2P framing.
+This package implements **client-side filter sync** — not GCS construction, not sockets. Filter-hash / filter-header math lives in-tree (`filterHash`, `filterHeader`). Compose with a separate BIP-158 GCS library when you need filter build/match, and with `bip324` (or your own transport) for encrypted P2P framing.
 
 ## Use from a checkout
 
-This implementation is currently unpublished and marked private. Clone or check out this repository, build `bip158` first, then install:
+This implementation is currently unpublished and marked private. Clone or check out this repository, then install:
 
 ```bash
-cd /path/to/bip158 && bun install && bun run build
 cd /path/to/bip157 && bun install && bun run build
 ```
 
 Use the checkout from another local project:
 
 ```bash
-bun add /path/to/bip158 /path/to/bip157
+bun add /path/to/bip157
 # or
-npm install /path/to/bip158 /path/to/bip157
+npm install /path/to/bip157
 ```
 
 ## Example
@@ -49,7 +48,7 @@ const { send } = sync.push({ type: "start" });
 console.log(send[0]?.command); // "getcfheaders"
 ```
 
-Filter verification and header chaining delegate to `bip158` (`filterHash`, `filterHeader`). Your app wires `SyncOutput.send` into whatever transport speaks BIP-157 commands.
+Filter verification and header chaining use in-package `filterHash` / `filterHeader`. Your app wires `SyncOutput.send` into whatever transport speaks BIP-157 commands.
 
 ### Compose with BIP-324
 
@@ -76,7 +75,7 @@ Inbound BIP-157 messages arrive as `opaque` from `decodeMessage`; decode the pay
 
 P2P wire payloads use **internal** byte order (raw `SHA256d` output) for `hash256` fields such as `stopHash` and `blockHash`.
 
-RPC/explorer block hashes and BIP-158 test vectors use **display order** (byte-reversed). When comparing against vector hex or chaining headers from `bip158` helpers, convert with `displayHashToInternal()` from `bip158`.
+RPC/explorer block hashes and BIP-158 test vectors use **display order** (byte-reversed). When comparing against vector hex or chaining headers, convert with `displayHashToInternal()`.
 
 `createFilterSync` requires `tip.hash === blockHashAt(tip.height)` (both internal order). Request ranges follow Core disconnect rules: `stopHeight - startHeight < 1000` (filters) or `< 2000` (headers).
 
@@ -92,11 +91,11 @@ RPC/explorer block hashes and BIP-158 test vectors use **display order** (byte-r
 
 | Runtime | Entry |
 |---|---|
-| Bun / Node (ESM) | `dist/index.js` (`bip158` left external) |
-| React Native / Metro | `dist/react-native.js` (`bip158` + hashes inlined; no Node built-ins) |
+| Bun / Node (ESM) | `dist/index.js` (`@noble/hashes` left external) |
+| React Native / Metro | `dist/react-native.js` (hashes inlined; no Node built-ins) |
 | Browser bundlers | Either entry |
 
-Core sources under `src/` use only `Uint8Array` and `bip158` — no `Buffer`, `node:*`, or Bun APIs.
+Core sources under `src/` use only `Uint8Array` and `@noble/hashes` — no `Buffer`, `node:*`, or Bun APIs.
 
 ## Development
 
@@ -107,7 +106,7 @@ bun run check   # typecheck + unit tests + package smoke tests
 
 ## Non-goals
 
-- **GCS construction/matching** — owned by `bip158`
+- **GCS construction/matching** — use a BIP-158 library (or equivalent) at the app layer
 - **TCP / BIP-324 transport** — owned by `bip324` and app adapters
 - **Wallet, UTXO, or key management**
 - **Serving filters** (`NODE_COMPACT_FILTERS` server role)

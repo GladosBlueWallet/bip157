@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { displayHashToInternal, filterHash } from "bip158";
 import { equalBytes, hexToBytes } from "../../src/bytes.ts";
 import { deriveFilterHeaders } from "../../src/headers/derive.ts";
+import {
+  displayHashToInternal,
+  filterHash,
+} from "../../src/headers/filter-header.ts";
 import { verifyFilterHeaderChain } from "../../src/headers/verify-cfilter.ts";
 
 type Fixture = {
