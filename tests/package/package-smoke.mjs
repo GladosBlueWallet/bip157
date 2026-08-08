@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { accessSync, constants, readFileSync, realpathSync } from "node:fs";
 import {
   copyFile,
   lstat,
@@ -11,7 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const fixtureDir = dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,36 @@ const intendedFiles = [
   "dist/react-native.js.map",
   "package.json",
 ].sort();
+
+/** Prefer a real npm CLI — `bun run` may put a bun→npm shim first on PATH. */
+function resolveNpm() {
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, "npm");
+    try {
+      accessSync(candidate, constants.X_OK);
+      const real = realpathSync(candidate);
+      if (real.endsWith("/bun") || real.endsWith("\\bun.exe")) continue;
+      const head = readFileSync(candidate, "utf8").slice(0, 64);
+      if (head.includes("bun")) continue;
+      return candidate;
+    } catch {
+      // not a usable npm text script on this PATH entry
+    }
+  }
+  return "npm";
+}
+
+/** `npm pack --json` can be preceded by lifecycle/tool noise (incl. ANSI `[`). */
+function parseNpmPackJson(stdout) {
+  const match = stdout.match(/\[[\u0009\u0020\r\n]*\{[\s\S]*\}\s*\]\s*$/);
+  if (!match) {
+    throw new Error(
+      `npm pack --json did not emit a JSON array:\n${stdout.slice(-800)}`,
+    );
+  }
+  return JSON.parse(match[0]);
+}
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -68,8 +99,9 @@ try {
   const packDir = join(tempRoot, "pack");
   await mkdir(packDir);
 
+  const npm = resolveNpm();
   const packJson = run(
-    "npm",
+    npm,
     [
       "pack",
       "--json",
@@ -77,9 +109,15 @@ try {
       "--pack-destination",
       packDir,
     ],
-    { cwd: packageRoot },
+    {
+      cwd: packageRoot,
+      env: {
+        npm_config_ignore_scripts: "true",
+        NO_COLOR: "1",
+      },
+    },
   );
-  const [packResult] = JSON.parse(packJson);
+  const [packResult] = parseNpmPackJson(packJson);
   assert.ok(packResult, "npm pack returned no package result");
 
   const packedFiles = packResult.files.map(({ path }) => path).sort();
@@ -105,7 +143,7 @@ try {
   );
 
   run(
-    "npm",
+    npm,
     [
       "install",
       "--ignore-scripts",
@@ -117,7 +155,7 @@ try {
     ],
     {
       cwd: consumerDir,
-      env: { npm_config_ignore_scripts: "true" },
+      env: { npm_config_ignore_scripts: "true", NO_COLOR: "1" },
     },
   );
 
