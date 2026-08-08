@@ -10,7 +10,7 @@ import {
 
 assert.match(
   import.meta.resolve("bip157"),
-  /\/node_modules\/bip157\/dist\/index\.js$/,
+  /\/node_modules\/bip157\/src\/index\.ts$/,
 );
 
 const wireHex =
