@@ -17,13 +17,18 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md"],
-  "engines": { "node": ">=20.19" },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean --sourcemap --target es2022 && tsup --config tsup.react-native.config.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "test:package": "npm run build && node tests/package/package-smoke.mjs && node tests/package/react-native-smoke.mjs",
+    "test:package": "bun run build && node tests/package/package-smoke.mjs && node tests/package/react-native-smoke.mjs",
     "check": "bun run typecheck && bun test && bun run test:package",
     "prepare": "npm run build",
     "prepublishOnly": "npm run check"
