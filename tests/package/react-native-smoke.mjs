@@ -4,11 +4,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const reactNativeEntry = join(packageRoot, "dist", "react-native.js");
+const reactNativeEntry = join(packageRoot, "src", "react-native.ts");
 
 const reactNativeSource = await readFile(reactNativeEntry, "utf8");
 assert.doesNotMatch(reactNativeSource, /\bnode:/);
-assert.doesNotMatch(reactNativeSource, /from\s+["']@noble\//);
 assert.doesNotMatch(reactNativeSource, /\bBuffer\b/);
 
 const mod = await import(reactNativeEntry);
@@ -26,4 +25,4 @@ assert.equal(
   wireHex,
 );
 
-console.log("React Native: bundled entry has no Node built-ins and round-trips getcfilters");
+console.log("React Native: source entry API round-trips getcfilters");

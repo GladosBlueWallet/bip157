@@ -38,15 +38,7 @@ async function intendedPackFiles() {
   const srcFiles = (await listFiles(join(packageRoot, "src"))).map(
     (path) => `src/${path}`,
   );
-  return [
-    "README.md",
-    "dist/index.js",
-    "dist/index.js.map",
-    "dist/react-native.js",
-    "dist/react-native.js.map",
-    "package.json",
-    ...srcFiles,
-  ].sort();
+  return ["README.md", "package.json", ...srcFiles].sort();
 }
 
 /** Prefer a real npm CLI — `bun run` may put a bun→npm shim first on PATH. */
@@ -178,11 +170,10 @@ try {
 
   const runtimeSmoke = join(consumerDir, "runtime-smoke.mjs");
   await copyFile(join(fixtureDir, "runtime-smoke.mjs"), runtimeSmoke);
-  console.log(run(process.execPath, [runtimeSmoke], { cwd: consumerDir }));
   console.log(run("bun", [runtimeSmoke], { cwd: consumerDir }));
 
   console.log(
-    run(process.execPath, [join(fixtureDir, "react-native-smoke.mjs")], {
+    run("bun", [join(fixtureDir, "react-native-smoke.mjs")], {
       cwd: packageRoot,
     }),
   );

@@ -9,7 +9,7 @@ This package implements **client-side filter sync** — not GCS construction, no
 This implementation is currently unpublished and marked private. Clone or check out this repository, then install:
 
 ```bash
-cd /path/to/bip157 && bun install && bun run build
+cd /path/to/bip157 && bun install
 ```
 
 Use the checkout from another local project:
@@ -91,17 +91,16 @@ RPC/explorer block hashes and BIP-158 test vectors use **display order** (byte-r
 
 | Runtime | Entry |
 |---|---|
-| Bun / Node (ESM) | `dist/index.js` (`@noble/hashes` left external) |
-| React Native / Metro | `dist/react-native.js` (hashes inlined; no Node built-ins) |
-| Browser bundlers | Either entry |
+| Bun (and TS-aware bundlers) | `src/index.ts` |
+| React Native / Metro | `src/react-native.ts` (same isomorphic API) |
 
-Core sources under `src/` use only `Uint8Array` and `@noble/hashes` — no `Buffer`, `node:*`, or Bun APIs.
+Consumers import TypeScript from `src/` directly. No install-time build. Core sources use only `Uint8Array` and `@noble/hashes` — no `Buffer`, `node:*`, or Bun APIs.
 
 ## Development
 
 ```bash
-bun run build   # ESM + declarations + bundled React Native entry in dist/
 bun run check   # typecheck + unit tests + package smoke tests
+bun run build   # optional local dist/ via tsup (not published)
 ```
 
 ## Non-goals
