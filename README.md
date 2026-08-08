@@ -100,7 +100,6 @@ Consumers import TypeScript from `src/` directly. No install-time build. Core so
 
 ```bash
 bun run check   # typecheck + unit tests + package smoke tests
-bun run build   # optional local dist/ via tsup (not published)
 ```
 
 ## Non-goals
