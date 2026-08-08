@@ -1,4 +1,4 @@
-import { filterHeader } from "bip158";
+import { filterHeader } from "./filter-header.ts";
 
 export function deriveFilterHeaders(
   prevHeader: Uint8Array,

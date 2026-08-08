@@ -1,6 +1,6 @@
-import { filterHash, filterHeader } from "bip158";
 import { equalBytes } from "../bytes.ts";
 import { deriveFilterHeaders } from "./derive.ts";
+import { filterHash, filterHeader } from "./filter-header.ts";
 
 export function verifyFilterHeaderChain(options: {
   prevHeader: Uint8Array;

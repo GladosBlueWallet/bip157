@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { displayHashToInternal } from "bip158";
+import { displayHashToInternal } from "../../src/headers/filter-header.ts";
 import { hexToBytes } from "../../src/bytes.ts";
 import { verifyCFilterAgainstHeader } from "../../src/headers/verify-cfilter.ts";
 

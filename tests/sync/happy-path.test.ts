@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterHash } from "bip158";
+import { filterHash } from "../../src/headers/filter-header.ts";
 import { bytesToHex, equalBytes } from "../../src/bytes.ts";
 import { deriveFilterHeaders } from "../../src/headers/derive.ts";
 import {
@@ -264,6 +264,9 @@ describe("createFilterSync happy path", () => {
     const started = sync.push({ type: "start" });
     const outbound = started.send[0]!;
     expect(outbound.command).toBe("getcfheaders");
+    if (outbound.command !== "getcfheaders") {
+      throw new Error("expected getcfheaders outbound");
+    }
     const encoded = encodeOutbound(outbound);
     expect(encoded.shortId).toBe(BIP157_SHORT_IDS.getcfheaders);
     expect(decodeGetCFHeaders(encoded.payload)).toEqual(outbound.msg);
@@ -299,6 +302,10 @@ describe("createFilterSync happy path", () => {
       fromHeight: 0,
       toHeight: 1,
     }).send[0]!;
+    expect(filterOut.command).toBe("getcfilters");
+    if (filterOut.command !== "getcfilters") {
+      throw new Error("expected getcfilters outbound");
+    }
     const encodedFilters = encodeOutbound(filterOut);
     expect(encodedFilters.shortId).toBe(BIP157_SHORT_IDS.getcfilters);
     expect(decodeGetCFilters(encodedFilters.payload)).toEqual(filterOut.msg);

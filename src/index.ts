@@ -1,6 +1,9 @@
 export { bytesToHex, concatBytes, equalBytes, hexToBytes } from "./bytes.ts";
 export {
   deriveFilterHeaders,
+  displayHashToInternal,
+  filterHash,
+  filterHeader,
   verifyCFilterAgainstHeader,
   verifyFilterHeaderChain,
 } from "./headers/index.ts";
