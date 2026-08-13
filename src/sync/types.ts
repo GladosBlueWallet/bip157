@@ -11,6 +11,10 @@ export type FilterSyncOptions = {
   filterType?: number;
   /** Required: height → block hash (internal) for the active chain */
   blockHashAt(height: number): Uint8Array;
+  /**
+   * Max headers per request after the last checkpoint.
+   * Intervals that still have a checkpoint always end at that checkpoint.
+   */
   headerBatchSize?: number;
   filterBatchSize?: number;
 };

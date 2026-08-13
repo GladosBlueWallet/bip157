@@ -109,8 +109,8 @@ describe("createFilterSync happy path", () => {
     }
   });
 
-  test("checkpoint path verifies the interval header then finishes the tip", () => {
-    const tipHeight = CF_CHECKPT_INTERVAL;
+  test("header requests end at the next checkpoint; suffix uses headerBatchSize", () => {
+    const tipHeight = CF_CHECKPT_INTERVAL + 500;
     const filters = Array.from({ length: tipHeight + 1 }, (_, h) => filterAt(h));
     const filterHashes = filters.map(filterHash);
     const headers = deriveFilterHeaders(new Uint8Array(32), filterHashes);
@@ -152,27 +152,53 @@ describe("createFilterSync happy path", () => {
         msg: {
           filterType: 0,
           startHeight: 0,
-          stopHash: hashAt(399),
+          stopHash: hashAt(CF_CHECKPT_INTERVAL),
         },
       },
     ]);
 
-    // Three header batches: 0-399, 400-799, 800-1000.
-    const batches: Array<[number, number]> = [
-      [0, 399],
-      [400, 799],
-      [800, tipHeight],
+    const first = sync.push({
+      type: "cfheaders",
+      startHeight: 0,
+      msg: {
+        filterType: 0,
+        stopHash: hashAt(CF_CHECKPT_INTERVAL),
+        previousFilterHeader: new Uint8Array(32),
+        filterHashes: filterHashes.slice(0, CF_CHECKPT_INTERVAL + 1),
+      },
+    });
+    expect(first.events).toEqual([
+      {
+        type: "headersAccepted",
+        fromHeight: 0,
+        headers: headers.slice(0, CF_CHECKPT_INTERVAL + 1),
+      },
+    ]);
+    expect(sync.getFilterHeader(CF_CHECKPT_INTERVAL + 1)).toBeUndefined();
+    expect(first.send).toEqual([
+      {
+        command: "getcfheaders",
+        msg: {
+          filterType: 0,
+          startHeight: CF_CHECKPT_INTERVAL + 1,
+          stopHash: hashAt(CF_CHECKPT_INTERVAL + 400),
+        },
+      },
+    ]);
+
+    const suffixBatches: Array<[number, number]> = [
+      [CF_CHECKPT_INTERVAL + 1, CF_CHECKPT_INTERVAL + 400],
+      [CF_CHECKPT_INTERVAL + 401, tipHeight],
     ];
-    for (let i = 0; i < batches.length; i++) {
-      const [from, to] = batches[i]!;
+    for (let i = 0; i < suffixBatches.length; i++) {
+      const [from, to] = suffixBatches[i]!;
       const result = sync.push({
         type: "cfheaders",
         startHeight: from,
         msg: {
           filterType: 0,
           stopHash: hashAt(to),
-          previousFilterHeader:
-            from === 0 ? new Uint8Array(32) : headers[from - 1]!,
+          previousFilterHeader: headers[from - 1]!,
           filterHashes: filterHashes.slice(from, to + 1),
         },
       });
@@ -184,8 +210,8 @@ describe("createFilterSync happy path", () => {
             e.headers.length === to - from + 1,
         ),
       ).toBe(true);
-      if (i < batches.length - 1) {
-        const [, nextTo] = batches[i + 1]!;
+      if (i < suffixBatches.length - 1) {
+        const [, nextTo] = suffixBatches[i + 1]!;
         expect(result.send).toEqual([
           {
             command: "getcfheaders",
@@ -196,16 +222,73 @@ describe("createFilterSync happy path", () => {
             },
           },
         ]);
-        expect(result.events.some((e) => e.type === "idle")).toBe(false);
       } else {
         expect(result.send).toEqual([]);
         expect(result.events).toContainEqual({ type: "idle" });
       }
     }
+  });
 
-    expect(
-      equalBytes(sync.getFilterHeader(CF_CHECKPT_INTERVAL)!, headers[CF_CHECKPT_INTERVAL]!),
-    ).toBe(true);
+  test("does not accept headers in an interval before that checkpoint matches", () => {
+    const tipHeight = CF_CHECKPT_INTERVAL * 2;
+    const filters = Array.from({ length: tipHeight + 1 }, (_, h) => filterAt(h));
+    const filterHashes = filters.map(filterHash);
+    const headers = deriveFilterHeaders(new Uint8Array(32), filterHashes);
+    const sync = createFilterSync({ blockHashAt: hashAt });
+
+    sync.push({
+      type: "setTip",
+      tip: { height: tipHeight, hash: hashAt(tipHeight) },
+    });
+    sync.push({ type: "start" });
+    const checkpointed = sync.push({
+      type: "cfcheckpt",
+      msg: {
+        filterType: 0,
+        stopHash: hashAt(tipHeight),
+        filterHeaders: [
+          headers[CF_CHECKPT_INTERVAL]!,
+          headers[CF_CHECKPT_INTERVAL * 2]!,
+        ],
+      },
+    });
+    expect(checkpointed.send[0]).toEqual({
+      command: "getcfheaders",
+      msg: {
+        filterType: 0,
+        startHeight: 0,
+        stopHash: hashAt(CF_CHECKPT_INTERVAL),
+      },
+    });
+
+    const first = sync.push({
+      type: "cfheaders",
+      startHeight: 0,
+      msg: {
+        filterType: 0,
+        stopHash: hashAt(CF_CHECKPT_INTERVAL),
+        previousFilterHeader: new Uint8Array(32),
+        filterHashes: filterHashes.slice(0, CF_CHECKPT_INTERVAL + 1),
+      },
+    });
+    expect(first.events).toEqual([
+      {
+        type: "headersAccepted",
+        fromHeight: 0,
+        headers: headers.slice(0, CF_CHECKPT_INTERVAL + 1),
+      },
+    ]);
+    expect(sync.getFilterHeader(CF_CHECKPT_INTERVAL + 1)).toBeUndefined();
+    expect(first.send).toEqual([
+      {
+        command: "getcfheaders",
+        msg: {
+          filterType: 0,
+          startHeight: CF_CHECKPT_INTERVAL + 1,
+          stopHash: hashAt(CF_CHECKPT_INTERVAL * 2),
+        },
+      },
+    ]);
   });
 
   test("requestFilters splits into Core-legal batches", () => {
@@ -334,11 +417,35 @@ describe("createFilterSync happy path", () => {
     sync.getFilterHeader(0)!.fill(0xee);
     expect(bytesToHex(sync.getFilterHeader(0)!)).toBe(before);
 
+    const filterBytes = filter.slice();
+    const blockHash = hashAt(0);
     const filtered = sync.push({
       type: "cfilter",
       height: 0,
-      msg: { filterType: 0, blockHash: hashAt(0), filterBytes: filter },
+      msg: { filterType: 0, blockHash, filterBytes },
     });
-    expect(filtered.events.some((e) => e.type === "filterAccepted")).toBe(true);
+    const filterEvent = filtered.events.find((e) => e.type === "filterAccepted");
+    if (filterEvent?.type !== "filterAccepted") throw new Error("missing filter event");
+    const filterHex = bytesToHex(filterEvent.filterBytes);
+    const hashHex = bytesToHex(filterEvent.blockHash);
+    filterBytes.fill(0xff);
+    blockHash.fill(0xee);
+    expect(bytesToHex(filterEvent.filterBytes)).toBe(filterHex);
+    expect(bytesToHex(filterEvent.blockHash)).toBe(hashHex);
+  });
+
+  test("setTip copies the tip hash so later mutation cannot change outbound stopHash", () => {
+    const hash = hashAt(CF_CHECKPT_INTERVAL);
+    const sync = createFilterSync({ blockHashAt: hashAt });
+    sync.push({
+      type: "setTip",
+      tip: { height: CF_CHECKPT_INTERVAL, hash },
+    });
+    hash.fill(0xff);
+    const started = sync.push({ type: "start" });
+    expect(started.send[0]).toEqual({
+      command: "getcfcheckpt",
+      msg: { filterType: 0, stopHash: hashAt(CF_CHECKPT_INTERVAL) },
+    });
   });
 });

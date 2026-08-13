@@ -323,14 +323,21 @@ describe("createFilterSync mismatches and guards", () => {
   test("rejects invalid filter ranges and unexpected filter types", () => {
     const { sync } = syncWithHeaders(2);
 
+    expect(() =>
+      sync.push({ type: "requestFilters", fromHeight: 2, toHeight: 1 }),
+    ).toThrow(/invalid filter range/);
+    expect(() =>
+      sync.push({ type: "requestFilters", fromHeight: Number.NaN, toHeight: 0 }),
+    ).toThrow(/invalid filter range/);
+
     expect(
-      sync.push({ type: "requestFilters", fromHeight: 2, toHeight: 1 }).events,
-    ).toEqual([{ type: "mismatch", reason: "invalid filter range" }]);
+      sync.push({ type: "requestFilters", fromHeight: 0, toHeight: 2 }).send,
+    ).toHaveLength(1);
 
     const sync2 = syncWithHeaders(1).sync;
-    expect(
-      sync2.push({ type: "requestFilters", fromHeight: 0, toHeight: 9 }).events,
-    ).toEqual([{ type: "mismatch", reason: "invalid filter range" }]);
+    expect(() =>
+      sync2.push({ type: "requestFilters", fromHeight: 0, toHeight: 9 }),
+    ).toThrow(/invalid filter range/);
 
     const sync3 = createFilterSync({ blockHashAt: hashAt });
     sync3.push({ type: "setTip", tip: { height: 0, hash: hashAt(0) } });
@@ -347,5 +354,62 @@ describe("createFilterSync mismatches and guards", () => {
         },
       }).events,
     ).toEqual([{ type: "mismatch", reason: "unexpected filter type" }]);
+  });
+
+  test("rejects start twice, tip changes after start, and filters before headers", () => {
+    const sync = createFilterSync({ blockHashAt: hashAt });
+    sync.push({ type: "setTip", tip: { height: 0, hash: hashAt(0) } });
+    sync.push({ type: "start" });
+    expect(() => sync.push({ type: "start" })).toThrow(/already started/);
+    expect(() =>
+      sync.push({ type: "setTip", tip: { height: 0, hash: hashAt(0) } }),
+    ).toThrow(/cannot change tip after start/);
+    expect(() =>
+      sync.push({ type: "requestFilters", fromHeight: 0, toHeight: 0 }),
+    ).toThrow(/filter header is unknown/);
+  });
+
+  test("rejects a second checkpoint message after checkpoints are stored", () => {
+    const tipHeight = CF_CHECKPT_INTERVAL;
+    const filters = Array.from({ length: tipHeight + 1 }, (_, h) => filterAt(h));
+    const filterHashes = filters.map(filterHash);
+    const headers = deriveFilterHeaders(new Uint8Array(32), filterHashes);
+    const sync = createFilterSync({ blockHashAt: hashAt });
+    sync.push({
+      type: "setTip",
+      tip: { height: tipHeight, hash: hashAt(tipHeight) },
+    });
+    sync.push({ type: "start" });
+    sync.push({
+      type: "cfcheckpt",
+      msg: {
+        filterType: 0,
+        stopHash: hashAt(tipHeight),
+        filterHeaders: [headers[tipHeight]!],
+      },
+    });
+    const second = sync.push({
+      type: "cfcheckpt",
+      msg: {
+        filterType: 0,
+        stopHash: hashAt(tipHeight),
+        filterHeaders: [headers[tipHeight]!],
+      },
+    });
+    expect(second.events).toEqual([
+      { type: "mismatch", reason: "unexpected cfcheckpt" },
+    ]);
+  });
+
+  test("rejects a tip hash that is not 32 bytes", () => {
+    const sync = createFilterSync({
+      blockHashAt: () => new Uint8Array(31),
+    });
+    expect(() =>
+      sync.push({
+        type: "setTip",
+        tip: { height: 0, hash: new Uint8Array(31) },
+      }),
+    ).toThrow(/must be 32 bytes/);
   });
 });
